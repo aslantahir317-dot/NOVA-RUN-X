@@ -1,6 +1,8 @@
 package com.kodturbo.minecraftanalyzer;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -52,7 +54,7 @@ public class MainActivity extends Activity {
 
         Button launch=new Button(this); launch.setText("SEÇİLEN APK'NİN KURULU OYUNUNU AÇ");
         launch.setOnClickListener(v->{
-            if(selectedPackage.isEmpty()){toast("Önce APK seç.");return;}
+            if(selectedPackage.isEmpty()){chooseInstalledGame();return;}
             Intent go=getPackageManager().getLaunchIntentForPackage(selectedPackage);
             if(go==null){toast("Bu paket telefonda kurulu görünmüyor. Önce APK'yi Android üzerinden kur.");return;}
             try{startActivity(go);}catch(Exception e){toast("Oyun açılamadı: "+e.getMessage());}
@@ -70,6 +72,21 @@ public class MainActivity extends Activity {
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setHintTextColor(0xFF94A3B8);e.setTextColor(0xFFFFFFFF);return e;}
     private void toast(String t){Toast.makeText(this,t,Toast.LENGTH_LONG).show();}
+    private void chooseInstalledGame(){
+        Intent query=new Intent(Intent.ACTION_MAIN); query.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps=getPackageManager().queryIntentActivities(query,0);
+        Collections.sort(apps,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
+        List<ResolveInfo> usable=new ArrayList<>();
+        List<String> labels=new ArrayList<>();
+        for(ResolveInfo r:apps){String p=r.activityInfo.packageName;if(!p.equals(getPackageName())){usable.add(r);labels.add(String.valueOf(r.loadLabel(getPackageManager())));}}
+        if(usable.isEmpty()){toast("Başlatılabilir kurulu uygulama bulunamadı.");return;}
+        new AlertDialog.Builder(this).setTitle("Test edilecek kurulu oyunu seç")
+            .setItems(labels.toArray(new String[0]),(d,which)->{
+                selectedPackage=usable.get(which).activityInfo.packageName;
+                Intent go=getPackageManager().getLaunchIntentForPackage(selectedPackage);
+                if(go!=null)startActivity(go);else toast("Seçilen uygulama başlatılamadı.");
+            }).show();
+    }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
@@ -77,10 +94,8 @@ public class MainActivity extends Activity {
         Uri uri=data.getData();
         try{
             if(requestCode==PICK_APK){
-                PackageInfo info=getPackageManager().getPackageArchiveInfo(uri.getPath(),0);
-                // APK metadata is not reliably available from a content URI; the ZIP scan remains authoritative.
                 lastReport=analyze(uri); report.setText(lastReport);
-                toast("APK analizi tamamlandı. Kurulu oyun paketini açmak için sonraki sürümde paket seçimi geliştirilecek.");
+                toast("APK tarandı. Oyun içi test için telefonda kurulu oyunu seç.");
             } else if(requestCode==SAVE_REPORT){
                 try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out!=null)out.write(lastReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
                 toast("Rapor kaydedildi.");
