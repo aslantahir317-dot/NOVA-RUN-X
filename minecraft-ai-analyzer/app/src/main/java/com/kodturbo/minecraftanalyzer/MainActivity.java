@@ -16,6 +16,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.InputStream;
+import java.io.File;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -46,7 +47,7 @@ public class MainActivity extends Activity {
 
         Button pick=new Button(this); pick.setText("APK SEÇ VE DOSYALARI ANALİZ ET");
         pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/vnd.android.package-archive"); startActivityForResult(i,PICK_APK);}); root.addView(pick);
-        Button zipPick=new Button(this); zipPick.setText("HTML OYUN ZIP'İ SEÇ VE OYNA");
+        Button zipPick=new Button(this); zipPick.setText("ZIP SEÇ — HTML OYUNUNU AÇ / DİĞERLERİNİ ANALİZ ET");
         zipPick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");startActivityForResult(i,PICK_ZIP);}); root.addView(zipPick);
 
         TextView guide=new TextView(this); guide.setText("OYUN İÇİ TEST — Oyunu açıp özellikleri kendin dene, gördüklerini işaretle:");
