@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    private static final int PICK_APK=41, SAVE_REPORT=42;
+    private static final int PICK_APK=41, SAVE_REPORT=42, PICK_ZIP=43;
     private TextView report;
     private EditText gameName, referenceName;
     private CheckBox[] checks;
@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
 
         Button pick=new Button(this); pick.setText("APK SEÇ VE DOSYALARI ANALİZ ET");
         pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/vnd.android.package-archive"); startActivityForResult(i,PICK_APK);}); root.addView(pick);
+        Button zipPick=new Button(this); zipPick.setText("HTML OYUN ZIP'İ SEÇ VE OYNA");
+        zipPick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");startActivityForResult(i,PICK_ZIP);}); root.addView(zipPick);
 
         TextView guide=new TextView(this); guide.setText("OYUN İÇİ TEST — Oyunu açıp özellikleri kendin dene, gördüklerini işaretle:");
         guide.setTextColor(0xFF70E1C1); guide.setPadding(0,14,0,4); root.addView(guide);
@@ -96,11 +98,49 @@ public class MainActivity extends Activity {
             if(requestCode==PICK_APK){
                 lastReport=analyze(uri); report.setText(lastReport);
                 toast("APK tarandı. Oyun içi test için telefonda kurulu oyunu seç.");
+            } else if(requestCode==PICK_ZIP){
+                File gameDir=importHtmlGame(uri);
+                Intent play=new Intent(this,HtmlGameActivity.class);
+                play.putExtra("game_dir",gameDir.getAbsolutePath()); startActivity(play);
+                toast("HTML oyun içe aktarıldı.");
             } else if(requestCode==SAVE_REPORT){
                 try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out!=null)out.write(lastReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
                 toast("Rapor kaydedildi.");
             }
         }catch(Exception e){report.setText("İşlem yapılamadı: "+e.getMessage());}
+    }
+
+    private File importHtmlGame(Uri uri)throws Exception{
+        File base=new File(getFilesDir(),"html-game");
+        if(base.exists())deleteTree(base);
+        if(!base.mkdirs())throw new java.io.IOException("Oyun klasörü oluşturulamadı.");
+        long total=0; int count=0; String index=null;
+        try(InputStream raw=getContentResolver().openInputStream(uri);ZipInputStream zip=new ZipInputStream(raw)){
+            ZipEntry e; byte[] buf=new byte[8192]; String root=base.getCanonicalPath()+File.separator;
+            while((e=zip.getNextEntry())!=null){
+                if(++count>5000)throw new java.io.IOException("ZIP içinde çok fazla dosya var.");
+                String name=e.getName().replace('\\\\','/');
+                if(name.startsWith("/")||name.contains("../")||name.equals(".."))throw new java.io.IOException("Güvenli olmayan ZIP yolu.");
+                File out=new File(base,name);
+                String canonical=out.getCanonicalPath();
+                if(!canonical.startsWith(root))throw new java.io.IOException("ZIP yolu güvenli değil.");
+                if(e.isDirectory()){out.mkdirs();continue;}
+                File parent=out.getParentFile();if(parent!=null)parent.mkdirs();
+                try(java.io.FileOutputStream fos=new java.io.FileOutputStream(out)){
+                    int n;while((n=zip.read(buf))!=-1){total+=n;if(total>150L*1024*1024)throw new java.io.IOException("ZIP açılmış boyutu 150 MB sınırını aşıyor.");fos.write(buf,0,n);}
+                }
+                if(name.equalsIgnoreCase("index.html")||name.toLowerCase(Locale.ROOT).endsWith("/index.html")){
+                    if(index==null||name.equalsIgnoreCase("index.html"))index=canonical;
+                }
+                zip.closeEntry();
+            }
+        }
+        if(index==null)throw new java.io.IOException("ZIP içinde index.html bulunamadı.");
+        return new File(index).getParentFile();
+    }
+    private void deleteTree(File f){
+        if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File child:children)deleteTree(child);}
+        f.delete();
     }
 
     private String buildTestReport(){
