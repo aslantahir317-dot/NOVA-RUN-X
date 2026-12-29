@@ -125,18 +125,18 @@ public class MainActivity extends Activity {
         final List<String> examples=new ArrayList<>();
         String report(String project,String reference){
             String type=apk?"APK paketi":godot?"Godot projesi":unity?"Unity dosyaları":mcWorld?"Minecraft dünya paketi":resourcePack?"Minecraft kaynak paketi":"Genel ZIP arşivi";
-            StringBuilder s=new StringBuilder("ZIP DOSYA ANALİZİ\\n==============================\\n");
-            s.append("Proje: ").append(project).append("\\nReferans oyun: ").append(reference).append("\\n");
-            s.append("Algılanan tür: ").append(type).append("\\nDosya: ").append(files).append("\\nGörsel: ").append(images).append("\\nKod betiği: ").append(scripts).append("\\nSes: ").append(audio).append("\\n");
-            s.append("\\nDESTEK DURUMU\\n");
-            if(apk)s.append("- ZIP içinde APK bulundu. Bu sürüm APK dosyasını otomatik kurmaz; Android'in uygulama yükleyicisiyle ayrıca açılması gerekir.\\n");
-            if(godot)s.append("- Godot kaynak ZIP'i doğrudan APK'ya dönüştürülemez; Godot dışa aktarma araçları gerekir.\\n");
-            if(unity)s.append("- Unity APK üretimi Unity Editor ve Android derleme araçları gerektirir.\\n");
-            if(mcWorld)s.append("- Minecraft dünya paketi algılandı; bu analizör dünyayı kendi içinde çalıştırmaz.\\n");
-            if(resourcePack)s.append("- Minecraft kaynak paketi algılandı; tek başına oynanabilir oyun değildir.\\n");
-            if(!apk&&!godot&&!unity&&!mcWorld&&!resourcePack)s.append("- Tanınmayan ZIP türleri için genel dosya analizi yapıldı.\\n");
-            s.append("\\nSINIRLAR\\nHer ZIP evrensel biçimde APK'ya dönüştürülemez. HTML oyunları bu uygulama içinde açılır; diğer türler algılanıp raporlanır.\\n");
-            for(String n:examples)s.append(" • ").append(n).append("\\n");
+            StringBuilder s=new StringBuilder("ZIP DOSYA ANALİZİ\n==============================\n");
+            s.append("Proje: ").append(project).append("\nReferans oyun: ").append(reference).append("\n");
+            s.append("Algılanan tür: ").append(type).append("\nDosya: ").append(files).append("\nGörsel: ").append(images).append("\nKod betiği: ").append(scripts).append("\nSes: ").append(audio).append("\n");
+            s.append("\nDESTEK DURUMU\n");
+            if(apk)s.append("- ZIP içinde APK bulundu. Bu sürüm APK dosyasını otomatik kurmaz; Android'in uygulama yükleyicisiyle ayrıca açılması gerekir.\n");
+            if(godot)s.append("- Godot kaynak ZIP'i doğrudan APK'ya dönüştürülemez; Godot dışa aktarma araçları gerekir.\n");
+            if(unity)s.append("- Unity APK üretimi Unity Editor ve Android derleme araçları gerektirir.\n");
+            if(mcWorld)s.append("- Minecraft dünya paketi algılandı; bu analizör dünyayı kendi içinde çalıştırmaz.\n");
+            if(resourcePack)s.append("- Minecraft kaynak paketi algılandı; tek başına oynanabilir oyun değildir.\n");
+            if(!apk&&!godot&&!unity&&!mcWorld&&!resourcePack)s.append("- Tanınmayan ZIP türleri için genel dosya analizi yapıldı.\n");
+            s.append("\nSINIRLAR\nHer ZIP evrensel biçimde APK'ya dönüştürülemez. HTML oyunları bu uygulama içinde açılır; diğer türler algılanıp raporlanır.\n");
+            for(String n:examples)s.append(" • ").append(n).append("\n");
             return s.toString();
         }
     }
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
             if(raw==null)throw new java.io.IOException("Dosya okunamadı.");
             ZipEntry e; byte[] buf=new byte[8192];
             while((e=zip.getNextEntry())!=null){
-                String n=e.getName().replace('\\\\','/').toLowerCase(Locale.ROOT);
+                String n=e.getName().replace('\\','/').toLowerCase(Locale.ROOT);
                 if(!e.isDirectory()){
                     info.files++;
                     if(n.equals("index.html")||n.endsWith("/index.html"))hasIndex=true;
