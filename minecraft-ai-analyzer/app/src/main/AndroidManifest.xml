@@ -5,6 +5,7 @@
         android:label="Minecraft AI Analyzer"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
+        <activity android:name=".HtmlGameActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
