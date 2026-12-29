@@ -47,8 +47,8 @@ public class MainActivity extends Activity {
 
         Button pick=new Button(this); pick.setText("APK SEÇ VE DOSYALARI ANALİZ ET");
         pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/vnd.android.package-archive"); startActivityForResult(i,PICK_APK);}); root.addView(pick);
-        Button zipPick=new Button(this); zipPick.setText("ZIP SEÇ — HTML OYUNUNU AÇ / DİĞERLERİNİ ANALİZ ET");
-        zipPick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");startActivityForResult(i,PICK_ZIP);}); root.addView(zipPick);
+        Button zipPick=new Button(this); zipPick.setText("ZIP SEÇ — OYUNU AÇ VEYA TÜRÜNÜ ANALİZ ET");
+        zipPick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,PICK_ZIP);}); root.addView(zipPick);
 
         TextView guide=new TextView(this); guide.setText("OYUN İÇİ TEST — Oyunu açıp özellikleri kendin dene, gördüklerini işaretle:");
         guide.setTextColor(0xFF70E1C1); guide.setPadding(0,14,0,4); root.addView(guide);
@@ -100,10 +100,17 @@ public class MainActivity extends Activity {
                 lastReport=analyze(uri); report.setText(lastReport);
                 toast("APK tarandı. Oyun içi test için telefonda kurulu oyunu seç.");
             } else if(requestCode==PICK_ZIP){
-                File gameDir=importHtmlGame(uri);
-                Intent play=new Intent(this,HtmlGameActivity.class);
-                play.putExtra("game_dir",gameDir.getAbsolutePath()); startActivity(play);
-                toast("HTML oyun içe aktarıldı.");
+                ZipInfo info=inspectZip(uri);
+                if(info.html){
+                    File gameDir=importHtmlGame(uri);
+                    Intent play=new Intent(this,HtmlGameActivity.class);
+                    play.putExtra("game_dir",gameDir.getAbsolutePath()); startActivity(play);
+                    toast("HTML oyun içe aktarıldı.");
+                } else {
+                    lastReport=info.report(gameName.getText().toString().trim(),referenceName.getText().toString().trim());
+                    report.setText(lastReport);
+                    toast("ZIP analiz edildi. Oynatılabilir HTML ana dosyası bulunamadı.");
+                }
             } else if(requestCode==SAVE_REPORT){
                 try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out!=null)out.write(lastReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
                 toast("Rapor kaydedildi.");
@@ -111,10 +118,61 @@ public class MainActivity extends Activity {
         }catch(Exception e){report.setText("İşlem yapılamadı: "+e.getMessage());}
     }
 
+
+    private static class ZipInfo {
+        boolean html, apk, godot, unity, resourcePack, mcWorld;
+        int files, images, scripts, audio;
+        final List<String> examples=new ArrayList<>();
+        String report(String project,String reference){
+            String type=apk?"APK paketi":godot?"Godot projesi":unity?"Unity dosyaları":mcWorld?"Minecraft dünya paketi":resourcePack?"Minecraft kaynak paketi":"Genel ZIP arşivi";
+            StringBuilder s=new StringBuilder("ZIP DOSYA ANALİZİ\\n==============================\\n");
+            s.append("Proje: ").append(project).append("\\nReferans oyun: ").append(reference).append("\\n");
+            s.append("Algılanan tür: ").append(type).append("\\nDosya: ").append(files).append("\\nGörsel: ").append(images).append("\\nKod betiği: ").append(scripts).append("\\nSes: ").append(audio).append("\\n");
+            s.append("\\nDESTEK DURUMU\\n");
+            if(apk)s.append("- ZIP içinde APK bulundu. Bu sürüm APK dosyasını otomatik kurmaz; Android'in uygulama yükleyicisiyle ayrıca açılması gerekir.\\n");
+            if(godot)s.append("- Godot kaynak ZIP'i doğrudan APK'ya dönüştürülemez; Godot dışa aktarma araçları gerekir.\\n");
+            if(unity)s.append("- Unity APK üretimi Unity Editor ve Android derleme araçları gerektirir.\\n");
+            if(mcWorld)s.append("- Minecraft dünya paketi algılandı; bu analizör dünyayı kendi içinde çalıştırmaz.\\n");
+            if(resourcePack)s.append("- Minecraft kaynak paketi algılandı; tek başına oynanabilir oyun değildir.\\n");
+            if(!apk&&!godot&&!unity&&!mcWorld&&!resourcePack)s.append("- Tanınmayan ZIP türleri için genel dosya analizi yapıldı.\\n");
+            s.append("\\nSINIRLAR\\nHer ZIP evrensel biçimde APK'ya dönüştürülemez. HTML oyunları bu uygulama içinde açılır; diğer türler algılanıp raporlanır.\\n");
+            for(String n:examples)s.append(" • ").append(n).append("\\n");
+            return s.toString();
+        }
+    }
+
+    private ZipInfo inspectZip(Uri uri)throws Exception{
+        ZipInfo info=new ZipInfo(); boolean hasIndex=false;
+        try(InputStream raw=getContentResolver().openInputStream(uri);ZipInputStream zip=new ZipInputStream(raw)){
+            if(raw==null)throw new java.io.IOException("Dosya okunamadı.");
+            ZipEntry e; byte[] buf=new byte[8192];
+            while((e=zip.getNextEntry())!=null){
+                String n=e.getName().replace('\\\\','/').toLowerCase(Locale.ROOT);
+                if(!e.isDirectory()){
+                    info.files++;
+                    if(n.equals("index.html")||n.endsWith("/index.html"))hasIndex=true;
+                    if(n.endsWith(".apk"))info.apk=true;
+                    if(n.endsWith("project.godot")||n.endsWith(".pck"))info.godot=true;
+                    if(n.endsWith(".unity")||n.endsWith(".unitypackage")||n.endsWith(".asset"))info.unity=true;
+                    if(n.endsWith(".mcworld"))info.mcWorld=true;
+                    if(n.endsWith("pack.mcmeta")||n.contains("/assets/minecraft/"))info.resourcePack=true;
+                    if(n.endsWith(".png")||n.endsWith(".jpg")||n.endsWith(".jpeg")||n.endsWith(".webp"))info.images++;
+                    if(n.endsWith(".js")||n.endsWith(".mjs")||n.endsWith(".gd")||n.endsWith(".cs")||n.endsWith(".java"))info.scripts++;
+                    if(n.endsWith(".ogg")||n.endsWith(".mp3")||n.endsWith(".wav"))info.audio++;
+                    if(info.examples.size()<25)info.examples.add(e.getName());
+                }
+                while(zip.read(buf)!=-1){}
+                zip.closeEntry();
+            }
+        }
+        if(info.files==0)throw new java.io.IOException("ZIP boş veya geçerli bir ZIP değil.");
+        info.html=hasIndex;
+        return info;
+    }
+
     private File importHtmlGame(Uri uri)throws Exception{
-        File base=new File(getFilesDir(),"html-game");
-        if(base.exists())deleteTree(base);
-        if(!base.mkdirs())throw new java.io.IOException("Oyun klasörü oluşturulamadı.");
+        File base=new File(getFilesDir(),"html-game-"+System.currentTimeMillis());
+        if(!base.mkdirs())throw new java.io.IOException("Yeni oyun klasörü oluşturulamadı.");
         long total=0; int count=0; String index=null;
         try(InputStream raw=getContentResolver().openInputStream(uri);ZipInputStream zip=new ZipInputStream(raw)){
             ZipEntry e; byte[] buf=new byte[8192]; String root=base.getCanonicalPath()+File.separator;
@@ -139,11 +197,6 @@ public class MainActivity extends Activity {
         if(index==null)throw new java.io.IOException("ZIP içinde index.html bulunamadı.");
         return new File(index).getParentFile();
     }
-    private void deleteTree(File f){
-        if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File child:children)deleteTree(child);}
-        f.delete();
-    }
-
     private String buildTestReport(){
         StringBuilder s=new StringBuilder("OYUN TEST RAPORU\n==============================\n");
         s.append("Proje: ").append(gameName.getText().toString().trim()).append("\n");
